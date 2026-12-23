@@ -11,11 +11,10 @@
   };
 
   const COLLECTION = 'pizarras_live';
-  const DEBOUNCE_MS = 900;
+  const DEBOUNCE_MS = 700;
   const MAX_FIRESTORE_BYTES = 850000;
 
   let db = null;
-  let sdkLoaded = false;
   let sdkLoadingPromise = null;
   let isOnline = false;
   let roomId = '';
@@ -68,7 +67,6 @@
           ? window.firebase.app()
           : window.firebase.initializeApp(FIREBASE_CONFIG);
         db = app.firestore();
-        sdkLoaded = true;
         return db;
       })().catch((err) => {
         sdkLoadingPromise = null;
@@ -78,22 +76,37 @@
     return sdkLoadingPromise;
   }
 
+  function serializeObjects(list) {
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter(o => o && typeof o === 'object')
+      .map(o => {
+        const copy = { ...o };
+        delete copy._imgEl;
+        return copy;
+      });
+  }
+
   function buildPayload() {
     const titleEl = document.getElementById('board-title');
-    const objs = typeof P.cloneObjects === 'function' ? P.cloneObjects(P.state.objects || []) : [];
-    const payload = {
+    let objs = serializeObjects(P.state && P.state.objects);
+    let objectsJson = JSON.stringify(objs);
+    let omittedImages = false;
+
+    if (objectsJson.length > MAX_FIRESTORE_BYTES) {
+      objs = objs.filter(o => o.type !== 'image');
+      objectsJson = JSON.stringify(objs);
+      omittedImages = true;
+    }
+
+    return {
       live: true,
       updatedAt: Date.now(),
       title: titleEl ? titleEl.value : 'Pizarra sin título',
-      gridStyle: P.state.gridStyle || 'grid',
-      objects: objs
+      gridStyle: (P.state && P.state.gridStyle) ? P.state.gridStyle : 'grid',
+      objectsJson,
+      omittedImages
     };
-    const json = JSON.stringify(payload);
-    if (json.length > MAX_FIRESTORE_BYTES) {
-      payload.objects = objs.filter(o => o.type !== 'image');
-      payload.omittedImages = true;
-    }
-    return payload;
   }
 
   function setStatus(text, tone) {
@@ -121,7 +134,7 @@
   async function pushSnapshotNow(force) {
     if (!isOnline || isReadOnly) return;
     const payload = buildPayload();
-    const hash = JSON.stringify(payload.objects) + '|' + payload.gridStyle + '|' + payload.title;
+    const hash = payload.objectsJson + '|' + payload.gridStyle + '|' + payload.title;
     if (!force && hash === lastPushedHash) return;
 
     try {
@@ -248,7 +261,6 @@
     if (!banner) {
       banner = document.createElement('div');
       banner.id = 'readonly-status-banner';
-      banner.className = 'fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-semibold shadow-lg border';
       document.body.appendChild(banner);
     }
     banner.textContent = text;
@@ -272,6 +284,7 @@
       el.style.display = 'none';
     });
 
+    if (typeof P.resizeCanvas === 'function') P.resizeCanvas();
     applyReadOnlyBanner('Modo lector · conectando...', false);
 
     try {
@@ -293,7 +306,13 @@
         if (titleEl && data.title) titleEl.value = data.title;
         if (data.gridStyle) P.state.gridStyle = data.gridStyle;
 
-        const objs = Array.isArray(data.objects) ? data.objects : [];
+        let objs = [];
+        if (typeof data.objectsJson === 'string') {
+          try { objs = JSON.parse(data.objectsJson); } catch { objs = []; }
+        } else if (Array.isArray(data.objects)) {
+          objs = data.objects;
+        }
+
         const hash = JSON.stringify(objs) + '|' + (data.gridStyle || '');
         if (hash !== lastAppliedHash) {
           lastAppliedHash = hash;
