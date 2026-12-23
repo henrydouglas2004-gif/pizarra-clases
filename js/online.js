@@ -13,8 +13,9 @@
   // Acceso rápido en pantalla (nombre indistinto de mayúsculas/minúsculas)
   const SHORT_USER = 'douglas';
   const SHORT_PASS = 'd5720';
+  const AUTH_STORAGE_KEY = 'pizarra_docente_ok';
 
-  // Coloca aquí el correo y contraseña que creaste en Firebase (Paso 1)
+  // Credenciales de Firebase
   const FIREBASE_ADMIN_EMAIL = 'henrydouglas2004@gmail.com';
   const FIREBASE_ADMIN_PASS = 'd5720895';
 
@@ -33,7 +34,6 @@
   let lastPushedHash = '';
   let lastAppliedHash = '';
   let modalEl = null;
-  let loginModalEl = null;
 
   function getParams() {
     const q = new URLSearchParams(window.location.search);
@@ -48,6 +48,75 @@
     const clean = base.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'clase';
     roomId = 'sala-' + clean;
     return roomId;
+  }
+
+  function isTeacherUnlocked() {
+    try {
+      return localStorage.getItem(AUTH_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function setTeacherUnlocked() {
+    try {
+      localStorage.setItem(AUTH_STORAGE_KEY, '1');
+    } catch {}
+  }
+
+  function showFullScreenLock() {
+    if (isTeacherUnlocked()) return;
+    if (document.getElementById('teacher-fullscreen-lock')) return;
+
+    const lock = document.createElement('div');
+    lock.id = 'teacher-fullscreen-lock';
+    lock.className = 'fixed inset-0 z-[9999] bg-[#f8fafc] flex items-center justify-center p-4';
+    lock.innerHTML = `
+      <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-xs w-full p-6 flex flex-col gap-3">
+        <div class="text-center">
+          <div class="text-base font-bold text-slate-900">Acceso Docente</div>
+          <div class="text-xs text-slate-500 mt-0.5">Ingresa para administrar las pizarras</div>
+        </div>
+        <div class="flex flex-col gap-2">
+          <input id="gate-user" type="text" placeholder="Nombre" autocomplete="off"
+            class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 outline-none focus:border-[#0078d7] focus:ring-2 focus:ring-[#0078d7]/20" />
+          <input id="gate-pass" type="password" placeholder="Contraseña"
+            class="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 outline-none focus:border-[#0078d7] focus:ring-2 focus:ring-[#0078d7]/20" />
+        </div>
+        <div id="gate-error" class="hidden text-xs text-red-600 text-center font-medium"></div>
+        <button id="gate-submit" type="button" class="w-full py-2.5 rounded-lg bg-[#0078d7] text-white text-sm font-semibold hover:bg-[#0066b8] transition">
+          Ingresar
+        </button>
+      </div>
+    `;
+    document.body.appendChild(lock);
+
+    const userInp = lock.querySelector('#gate-user');
+    const passInp = lock.querySelector('#gate-pass');
+    const errEl = lock.querySelector('#gate-error');
+    const submitBtn = lock.querySelector('#gate-submit');
+
+    setTimeout(() => userInp.focus(), 40);
+
+    const tryUnlock = () => {
+      const u = userInp.value.trim().toLowerCase();
+      const p = passInp.value.trim();
+      if (u === SHORT_USER && p === SHORT_PASS) {
+        setTeacherUnlocked();
+        lock.remove();
+      } else {
+        errEl.textContent = 'Nombre o contraseña incorrectos';
+        errEl.classList.remove('hidden');
+        passInp.select();
+      }
+    };
+
+    submitBtn.addEventListener('click', tryUnlock);
+    const onKey = (e) => {
+      if (e.key === 'Enter') tryUnlock();
+    };
+    userInp.addEventListener('keydown', onKey);
+    passInp.addEventListener('keydown', onKey);
   }
 
   function loadScript(src) {
@@ -88,95 +157,11 @@
     return sdkLoadingPromise;
   }
 
-  function promptTeacherLogin() {
-    return new Promise((resolve) => {
-      if (auth && auth.currentUser) {
-        resolve(true);
-        return;
-      }
-
-      if (!loginModalEl) {
-        loginModalEl = document.createElement('div');
-        loginModalEl.id = 'online-login-modal';
-        loginModalEl.className = 'fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4';
-        loginModalEl.innerHTML = `
-          <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xs w-full p-5 flex flex-col gap-3">
-            <div class="text-sm font-bold text-slate-900 text-center">Acceso Docente</div>
-            <div class="flex flex-col gap-2">
-              <input id="login-short-user" type="text" placeholder="Nombre" autocomplete="off"
-                class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 outline-none focus:border-[#0078d7] focus:ring-2 focus:ring-[#0078d7]/20" />
-              <input id="login-short-pass" type="password" placeholder="Contraseña"
-                class="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 outline-none focus:border-[#0078d7] focus:ring-2 focus:ring-[#0078d7]/20" />
-            </div>
-            <div id="login-error-msg" class="hidden text-[11px] text-red-600 text-center font-medium"></div>
-            <div class="flex items-center gap-2 pt-1">
-              <button id="login-cancel-btn" type="button" class="flex-1 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-100">Cancelar</button>
-              <button id="login-submit-btn" type="button" class="flex-1 py-2 rounded-lg bg-[#0078d7] text-white text-xs font-semibold hover:bg-[#0066b8]">Ingresar</button>
-            </div>
-          </div>
-        `;
-        document.body.appendChild(loginModalEl);
-      }
-
-      const userInp = loginModalEl.querySelector('#login-short-user');
-      const passInp = loginModalEl.querySelector('#login-short-pass');
-      const errEl = loginModalEl.querySelector('#login-error-msg');
-      const cancelBtn = loginModalEl.querySelector('#login-cancel-btn');
-      const submitBtn = loginModalEl.querySelector('#login-submit-btn');
-
-      userInp.value = '';
-      passInp.value = '';
-      errEl.textContent = '';
-      errEl.classList.add('hidden');
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Ingresar';
-      loginModalEl.classList.remove('hidden');
-      setTimeout(() => userInp.focus(), 30);
-
-      const cleanup = (result) => {
-        loginModalEl.classList.add('hidden');
-        cancelBtn.onclick = null;
-        submitBtn.onclick = null;
-        userInp.onkeydown = null;
-        passInp.onkeydown = null;
-        resolve(result);
-      };
-
-      const doSubmit = async () => {
-        const u = userInp.value.trim().toLowerCase();
-        const p = passInp.value.trim();
-
-        if (u !== SHORT_USER || p !== SHORT_PASS) {
-          errEl.textContent = 'Nombre o contraseña incorrectos';
-          errEl.classList.remove('hidden');
-          passInp.select();
-          return;
-        }
-
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Conectando...';
-        errEl.classList.add('hidden');
-
-        try {
-          await auth.signInWithEmailAndPassword(FIREBASE_ADMIN_EMAIL, FIREBASE_ADMIN_PASS);
-          cleanup(true);
-        } catch {
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Ingresar';
-          errEl.textContent = 'Error en credenciales de Firebase';
-          errEl.classList.remove('hidden');
-        }
-      };
-
-      cancelBtn.onclick = () => cleanup(false);
-      submitBtn.onclick = doSubmit;
-      const onKey = (e) => {
-        if (e.key === 'Enter') doSubmit();
-        if (e.key === 'Escape') cleanup(false);
-      };
-      userInp.onkeydown = onKey;
-      passInp.onkeydown = onKey;
-    });
+  async function ensureFirebaseAuth() {
+    await ensureFirebase();
+    if (auth && auth.currentUser) return true;
+    await auth.signInWithEmailAndPassword(FIREBASE_ADMIN_EMAIL, FIREBASE_ADMIN_PASS);
+    return true;
   }
 
   function serializeObjects(list) {
@@ -280,15 +265,7 @@
     ensureRoomId();
     setStatus('Conectando...', 'warn');
     try {
-      await ensureFirebase();
-      const ok = await promptTeacherLogin();
-      if (!ok) {
-        isOnline = false;
-        updateControlsUI();
-        setStatus('Local', 'off');
-        return;
-      }
-
+      await ensureFirebaseAuth();
       isOnline = true;
       updateControlsUI();
       lastPushedHash = '';
@@ -449,6 +426,8 @@
       initReadOnlyViewer(params.room);
       return;
     }
+
+    showFullScreenLock();
 
     const toggle = document.getElementById('toggle-online-switch');
     const qrBtn = document.getElementById('btn-online-qr');
