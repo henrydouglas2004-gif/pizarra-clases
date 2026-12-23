@@ -15,8 +15,8 @@
   const SHORT_PASS = 'd5720';
 
   // Coloca aquí el correo y contraseña que creaste en Firebase (Paso 1)
-  const FIREBASE_ADMIN_EMAIL = 'TU_CORREO_AQUI@gmail.com';
-  const FIREBASE_ADMIN_PASS = 'TU_CONTRASEÑA_FIREBASE_AQUI';
+  const FIREBASE_ADMIN_EMAIL = 'henrydouglas2004@gmail.com';
+  const FIREBASE_ADMIN_PASS = 'd5720895';
 
   const COLLECTION = 'pizarras_live';
   const DEBOUNCE_MS = 700;
