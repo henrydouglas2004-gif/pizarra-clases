@@ -1,0 +1,318 @@
+:root {
+  --pizarra-blue: #0078d7;
+  --pizarra-blue-hover: #0066b8;
+  --pizarra-blue-soft: #e6f2fb;
+  --idroo-green: #74c43b;
+  --idroo-green-dark: #4a8522;
+  --idroo-green-soft: rgba(134, 211, 126, 0.65);
+  --idroo-dash: #8c96a0;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #f8fafc;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #cbd5e1;
+  border-radius: 9999px;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--pizarra-blue);
+  cursor: pointer;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.tool-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: #475569;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+}
+.tool-btn:hover { background-color: #f1f5f9; color: #0f172a; }
+.tool-btn.active {
+  background-color: var(--pizarra-blue-soft);
+  color: var(--pizarra-blue);
+  box-shadow: inset 0 0 0 1.5px rgba(0, 120, 215, 0.35);
+}
+.tool-btn::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 46px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 100;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+.tool-btn:hover::after { opacity: 1; transform: translateX(0); }
+
+.color-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+  flex-shrink: 0;
+}
+.color-swatch:hover { transform: scale(1.12); }
+.color-swatch.active { border-color: var(--pizarra-blue); transform: scale(1.1); }
+
+.math-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 25px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.math-quick-btn:hover {
+  background: var(--pizarra-blue-soft);
+  color: var(--pizarra-blue);
+  border-color: #93c5fd;
+}
+
+#board-container { touch-action: none; }
+#board-canvas { display: block; width: 100%; height: 100%; }
+#overlay-layer { transform-origin: 0 0; }
+
+/* Caja de fórmula estilo IDroo */
+.formula-box {
+  position: absolute;
+  transform-origin: center center;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  cursor: move;
+  border: 1.5px dashed transparent;
+  background: transparent;
+  min-width: 56px;
+  min-height: 42px;
+  transition: border-color 0.12s ease;
+}
+.formula-box .formula-inner-border {
+  position: absolute;
+  inset: 3px;
+  border: 3px solid transparent;
+  pointer-events: none;
+  transition: border-color 0.12s ease;
+}
+.formula-box.selected,
+.formula-box.editing { border-color: var(--idroo-dash); z-index: 25; }
+.formula-box.selected .formula-inner-border,
+.formula-box.editing .formula-inner-border { border-color: var(--idroo-green-soft); }
+.formula-box.editing { background: rgba(255, 255, 255, 0.72); z-index: 30; }
+
+.formula-handle {
+  display: none;
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background-color: var(--idroo-green);
+  border: 1.5px solid var(--idroo-green-dark);
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  z-index: 35;
+}
+.formula-box.selected .formula-handle,
+.formula-box.editing .formula-handle { display: block; }
+.handle-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.handle-n  { top: -6px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
+.handle-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.handle-e  { top: 50%; right: -6px; transform: translateY(-50%); cursor: ew-resize; }
+.handle-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+.handle-s  { bottom: -6px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
+.handle-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.handle-w  { top: 50%; left: -6px; transform: translateY(-50%); cursor: ew-resize; }
+
+.formula-rotate-handle {
+  display: none;
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background-color: #2574d8;
+  border: 1.5px solid #164d94;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: grab;
+  z-index: 35;
+}
+.formula-rotate-handle::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1.5px;
+  height: 15px;
+  background-color: #94a3b8;
+  pointer-events: none;
+}
+.formula-rotate-handle:active { cursor: grabbing; }
+.formula-box.selected .formula-rotate-handle,
+.formula-box.editing .formula-rotate-handle { display: block; }
+
+.formula-delete-btn {
+  display: none;
+  position: absolute;
+  top: -26px;
+  right: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: #ef4444;
+  color: #ffffff;
+  border: 1.5px solid #b91c1c;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
+  z-index: 40;
+  padding: 0;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.formula-delete-btn:hover { background-color: #dc2626; transform: scale(1.12); }
+.formula-box.selected .formula-delete-btn,
+.formula-box.editing .formula-delete-btn { display: flex; }
+
+math-field {
+  display: inline-block;
+  min-width: 34px;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 2px 4px;
+  font-size: inherit;
+  color: inherit;
+  --caret-color: #0078d7;
+  --selection-background-color: rgba(0, 120, 215, 0.2);
+  --placeholder-color: #64748b;
+  --placeholder-opacity: 0.75;
+  --contains-highlight-background-color: rgba(116, 196, 59, 0.14);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+math-field:focus-within { outline: none; }
+.formula-box:not(.editing) math-field { pointer-events: none; }
+math-field::part(virtual-keyboard-toggle),
+math-field::part(menu-toggle) { display: none; }
+
+/* Cuadro de texto autoexpandible */
+#inline-text-box {
+  position: absolute;
+  display: none;
+  z-index: 60;
+  padding: 8px 14px;
+  border: 1.5px dashed var(--idroo-dash);
+  background: transparent;
+  pointer-events: auto;
+  transform-origin: top left;
+}
+#inline-text-box .text-inner-border {
+  position: absolute;
+  inset: 3px;
+  border: 3px solid var(--idroo-green-soft);
+  pointer-events: none;
+}
+#inline-text-box .formula-handle,
+#inline-text-box .formula-rotate-handle { display: block; pointer-events: none; }
+
+#inline-text-editor {
+  display: block;
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+  padding: 0;
+  margin: 0;
+  line-height: 1.28;
+  font-weight: 500;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#text-measure-mirror {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+  padding: 0;
+  margin: 0;
+  line-height: 1.28;
+  font-weight: 500;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+#toast { transition: opacity 0.22s ease, transform 0.22s ease; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+#toast.hide { opacity: 0; transform: translate(-50%, 10px); pointer-events: none; }
+
+@media (max-width: 768px) {
+  .tool-btn::after { display: none; }
+}

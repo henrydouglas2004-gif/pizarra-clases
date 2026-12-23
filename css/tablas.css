@@ -1,0 +1,431 @@
+/* ==================== EDITOR DE TABLAS AUTOAJUSTABLES ==================== */
+
+#inline-table-box {
+  position: absolute;
+  display: none;
+  z-index: 26;
+  box-sizing: border-box;
+  transform-origin: top left;
+  background: transparent;
+  pointer-events: auto;
+}
+
+#inline-table-box .table-inner-border {
+  position: absolute;
+  inset: -4px;
+  border: 1.5px dashed #60a5fa;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+/* Barra superior discreta para mover la tabla mientras se edita */
+.table-drag-bar {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 18px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: move;
+  user-select: none;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1;
+  z-index: 8;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.table-drag-bar:hover {
+  background: #e6f2fb;
+  color: #0078d7;
+  border-color: #93c5fd;
+}
+
+/* Botón eliminar tabla */
+.table-delete-btn {
+  position: absolute;
+  top: -13px;
+  right: -13px;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #ef4444;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 10;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.table-delete-btn:hover {
+  background: #dc2626;
+  transform: scale(1.08);
+}
+
+/* Botones rápidos + Fila (abajo) y + Columna (derecha) */
+.table-add-row-btn {
+  position: absolute;
+  bottom: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 18px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  z-index: 8;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.table-add-row-btn:hover {
+  background: #e6f2fb;
+  color: #0078d7;
+  border-color: #93c5fd;
+}
+
+.table-add-col-btn {
+  position: absolute;
+  right: -24px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 36px;
+  border-radius: 9999px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  z-index: 8;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.table-add-col-btn:hover {
+  background: #e6f2fb;
+  color: #0078d7;
+  border-color: #93c5fd;
+}
+
+/* Manija inferior derecha para escalar anchos de columna proporcionalmente */
+.table-corner-handle {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  border: 2px solid #0078d7;
+  border-radius: 3px;
+  cursor: nwse-resize;
+  box-sizing: border-box;
+  z-index: 10;
+}
+
+/* Contenedor relativo de la tabla y los divisores arrastrables */
+#inline-table-mount {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+}
+
+.tb-live-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  background: transparent;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.tb-cell {
+  position: relative;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  vertical-align: top;
+  overflow: hidden;
+}
+
+.tb-cell.tb-active {
+  z-index: 3;
+}
+
+.tb-cell.tb-active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid #0078d7;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.tb-cell-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.tb-cell-input {
+  width: 100%;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  cursor: text;
+}
+
+/* Divisores arrastrables de columnas y filas */
+.tb-col-resizer {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  margin-left: -4px;
+  cursor: col-resize;
+  z-index: 6;
+  background: transparent;
+  transition: background-color 0.1s ease;
+}
+
+.tb-col-resizer:hover,
+.tb-col-resizer.dragging {
+  background: rgba(0, 120, 215, 0.35);
+}
+
+.tb-row-resizer {
+  position: absolute;
+  left: 0;
+  height: 8px;
+  margin-top: -4px;
+  cursor: row-resize;
+  z-index: 6;
+  background: transparent;
+  transition: background-color 0.1s ease;
+}
+
+.tb-row-resizer:hover,
+.tb-row-resizer.dragging {
+  background: rgba(0, 120, 215, 0.35);
+}
+
+/* ==================== SELECTOR VISUAL DE TABLA ==================== */
+
+#table-picker-popover {
+  width: 224px;
+}
+
+.tb-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  margin: 6px 0 10px 0;
+}
+
+.tb-picker-cell {
+  aspect-ratio: 1 / 1;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  background: #ffffff;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.08s ease, border-color 0.08s ease;
+}
+
+.tb-picker-cell.active {
+  background: #dbeafe;
+  border-color: #0078d7;
+}
+
+/* ==================== CONTROLES DE LA BARRA DE TABLA ==================== */
+
+.tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.tb-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.tb-btn.active {
+  background: #e6f2fb;
+  color: #0078d7;
+  border-color: #93c5fd;
+}
+
+.tb-btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.tb-select {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tb-select:focus {
+  border-color: #0078d7;
+}
+
+.tb-sep {
+  width: 1px;
+  height: 18px;
+  background: #cbd5e1;
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.tb-color-indicator {
+  position: relative;
+}
+
+.tb-color-bar {
+  position: absolute;
+  bottom: 2px;
+  left: 5px;
+  right: 5px;
+  height: 3px;
+  border-radius: 2px;
+  background: #e6f2fb;
+  border: 0.5px solid rgba(15, 23, 42, 0.2);
+  pointer-events: none;
+}
+
+/* Popover flotante de opciones de tabla (bordes / colores) */
+.tb-popover {
+  position: fixed;
+  z-index: 65;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
+  padding: 9px;
+  min-width: 196px;
+}
+
+.tb-popover-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  margin-bottom: 6px;
+}
+
+.tb-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.tb-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, border-color 0.1s ease;
+}
+
+.tb-swatch:hover {
+  transform: scale(1.12);
+  border-color: #0078d7;
+}
+
+.tb-swatch-clear {
+  background: linear-gradient(135deg, #ffffff 44%, #ef4444 44%, #ef4444 56%, #ffffff 56%);
+}
+
+.tb-style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.tb-style-opt {
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.tb-style-opt:hover {
+  background: #f1f5f9;
+}
+
+.tb-style-opt.active {
+  background: #e6f2fb;
+  border-color: #0078d7;
+  color: #0078d7;
+}

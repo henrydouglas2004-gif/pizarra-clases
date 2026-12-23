@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pizarra — Pizarra Educativa Interactiva</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- MathLive para edición visual directa de fórmulas -->
+  <script defer src="https://unpkg.com/mathlive" crossorigin="anonymous"></script>
+
+  <!-- KaTeX para renderizado en exportación a PDF y PNG -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+
+  <!-- html2canvas y jsPDF para exportación -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
+
+  <!-- QRCode para compartir la pizarra en modo solo lectura -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
+
+  <!-- Tus estilos propios -->
+  <link rel="stylesheet" href="css/estilos.css" />
+  <link rel="stylesheet" href="css/texto.css" />
+  <link rel="stylesheet" href="css/tablas.css" />
+</head>
+<body class="flex flex-col h-screen w-screen bg-slate-50 text-slate-800">
+
+  <!-- ==================== PANTALLA DE INICIO (ÚLTIMAS 10 PIZARRAS) ==================== -->
+  <div id="home-view" class="fixed inset-0 z-50 bg-[#f8fafc] flex overflow-hidden">
+    <!-- Barra lateral izquierda -->
+    <aside class="w-60 shrink-0 bg-[#eef2f6] border-r border-slate-200/80 p-4 flex flex-col gap-1.5">
+      <div class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-[#526d8a] text-white font-semibold text-sm shadow-xs mb-1">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+          <path d="M3 10h18M9 10v8"></path>
+        </svg>
+        <span>Pizarras</span>
+      </div>
+
+      <button type="button" class="home-nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-semibold bg-[#e2e8f0] text-slate-900 transition" data-section="mine">
+        <span class="flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-[#526d8a] shrink-0" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"></path>
+          </svg>
+          Mis pizarras
+        </span>
+        <span id="home-boards-count" class="text-xs font-medium text-slate-500">0 / 10</span>
+      </button>
+
+      <button type="button" class="home-nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-200/70 transition" data-section="trash">
+        <span class="flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-[#526d8a] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+          </svg>
+          Papelera
+        </span>
+        <span id="home-trash-count" class="text-xs font-medium text-slate-500"></span>
+      </button>
+    </aside>
+
+    <!-- Contenido principal de inicio -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f8fafc]">
+      <!-- Barra superior de acciones -->
+      <div class="px-8 pt-6 pb-4 flex flex-wrap items-end gap-3 border-b border-slate-200/70 bg-white/60">
+        <button id="home-btn-new" type="button" class="px-4 py-2 rounded-md bg-[#0078d7] hover:bg-[#0066b8] text-white text-sm font-semibold flex items-center gap-2 shadow-xs transition shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+          </svg>
+          Nueva pizarra
+        </button>
+
+        <div class="flex-1 min-w-[200px]">
+          <input
+            id="home-search-input"
+            type="text"
+            placeholder="Buscar"
+            class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md outline-none focus:border-[#0078d7] focus:ring-2 focus:ring-[#0078d7]/20 transition"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1 shrink-0">
+          <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Ordenar por</span>
+          <select id="home-sort-select" class="px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-md text-slate-700 outline-none focus:border-[#0078d7]">
+            <option value="lastOpened" selected>Última apertura</option>
+            <option value="createdAt">Fecha de creación</option>
+            <option value="title">Nombre (A-Z)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-md px-2.5 py-1.5 shrink-0">
+          <label class="flex items-center cursor-pointer" title="Seleccionar todas">
+            <input id="home-select-all" type="checkbox" class="w-4 h-4 accent-[#0078d7] cursor-pointer" />
+          </label>
+          <button id="home-btn-restore" type="button" title="Restaurar seleccionadas" class="hidden px-2 py-1 rounded text-xs font-semibold text-[#0078d7] bg-[#e6f2fb] hover:bg-[#d0e6f8] transition">
+            Restaurar
+          </button>
+          <button id="home-btn-delete" type="button" title="Mover a la papelera" class="p-1.5 rounded bg-slate-200 hover:bg-red-100 text-slate-600 hover:text-red-600 disabled:opacity-40 disabled:pointer-events-none transition" disabled>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Lista agrupada de pizarras -->
+      <div id="home-boards-container" class="flex-1 overflow-y-auto px-8 py-6"></div>
+    </div>
+  </div>
+
+  <!-- ==================== CHROME SUPERIOR ==================== -->
+  <div id="top-chrome" class="relative z-40 shrink-0">
+
+    <!-- HEADER PRINCIPAL -->
+    <header class="relative z-40 h-[52px] bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-2 overflow-visible">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Botón volver a la página de inicio -->
+        <button id="btn-back-home" type="button" title="Volver a Mis pizarras" class="p-1.5 rounded-lg text-slate-600 hover:text-[#0078d7] hover:bg-[#e6f2fb] transition shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+          </svg>
+        </button>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="w-8 h-8 rounded-lg bg-[#0078d7] flex items-center justify-center shadow-sm">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+              <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+              <path d="M2 2l7.586 7.586"></path>
+              <circle cx="11" cy="11" r="2"></circle>
+            </svg>
+          </div>
+          <span class="font-bold text-lg tracking-tight text-slate-900 hidden sm:inline">Pi<span class="text-[#0078d7]">zarra</span></span>
+        </div>
+
+        <div class="h-5 w-px bg-slate-200 hidden sm:block shrink-0"></div>
+
+        <input
+          id="board-title"
+          type="text"
+          value="Pizarra sin título"
+          title="Haz clic para editar el título"
+          class="text-sm font-medium text-slate-700 bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-[#0078d7]/30 focus:border-[#0078d7] border border-transparent rounded-md px-2 py-1 outline-none transition w-36 sm:w-56 truncate"
+        />
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Interruptor deslizante Modo En línea + Botón QR -->
+        <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 shrink-0">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none" title="Activar o desactivar transmisión en línea">
+            <input id="toggle-online-switch" type="checkbox" class="sr-only peer" />
+            <div class="relative w-8 h-4 bg-slate-300 rounded-full transition-colors peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:bg-white after:rounded-full after:shadow-xs after:transition-transform peer-checked:after:translate-x-4"></div>
+            <span id="online-status-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="online-status-text" class="text-[11px] font-semibold text-slate-600 hidden sm:inline whitespace-nowrap">Local</span>
+          </label>
+          <button id="btn-online-qr" type="button" title="Mostrar código QR para alumnos" class="hidden px-2 py-0.5 rounded-md bg-[#e6f2fb] hover:bg-[#d0e6f8] text-[#0078d7] text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap transition">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+              <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2M19 14h2"></path>
+            </svg>
+            <span>QR</span>
+          </button>
+        </div>
+
+        <!-- Menú Fondo -->
+        <div class="relative">
+          <button id="btn-grid-menu" type="button" title="Cambiar fondo / cuadrícula" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap transition">
+            <svg class="w-4 h-4 text-[#0078d7] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path>
+            </svg>
+            <span class="hidden md:inline">Fondo</span>
+            <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+          </button>
+          <div id="grid-dropdown" class="hidden absolute right-0 top-full mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50">
+            <button type="button" class="grid-option w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2.5 hover:bg-slate-50 text-slate-700 transition" data-grid="none">
+              <span class="w-4 h-4 rounded border border-slate-300 bg-white shrink-0"></span>
+              En blanco
+            </button>
+            <button type="button" class="grid-option w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2.5 bg-[#e6f2fb] text-[#0078d7] transition" data-grid="grid">
+              <span class="w-4 h-4 rounded border border-slate-300 bg-white shrink-0" style="background-image: linear-gradient(#94a3b8 1px, transparent 1px), linear-gradient(90deg, #94a3b8 1px, transparent 1px); background-size: 5px 5px;"></span>
+              Cuadrícula
+            </button>
+            <button type="button" class="grid-option w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2.5 hover:bg-slate-50 text-slate-700 transition" data-grid="dots">
+              <span class="w-4 h-4 rounded border border-slate-300 bg-white shrink-0" style="background-image: radial-gradient(#64748b 1px, transparent 1px); background-size: 5px 5px;"></span>
+              Puntos
+            </button>
+            <button type="button" class="grid-option w-full text-left px-3 py-2 text-xs font-medium flex items-center gap-2.5 hover:bg-slate-50 text-slate-700 transition" data-grid="lines">
+              <span class="w-4 h-4 rounded border border-slate-300 bg-white shrink-0" style="background-image: linear-gradient(#93c5fd 1px, transparent 1px); background-size: 100% 4px;"></span>
+              Rayado
+            </button>
+          </div>
+        </div>
+
+        <!-- Botón y menú de Guías de referencia -->
+        <div id="guides-btn-group" class="relative flex items-center rounded-lg border border-slate-200 bg-white transition">
+          <button id="btn-guides-toggle" type="button" title="Habilitar / deshabilitar líneas de referencia (Tecla G)" class="px-2.5 py-1.5 rounded-l-lg text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap transition">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 3v18M12 3v18M18 3v18" stroke-dasharray="3 3"></path>
+            </svg>
+            <span class="hidden md:inline">Guías</span>
+          </button>
+          <button id="btn-guides-menu" type="button" title="Opciones de guías de referencia" class="px-1.5 py-1.5 rounded-r-lg border-l border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition">
+            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+          </button>
+          <div id="guides-dropdown" class="hidden absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50">
+            <div class="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Líneas de referencia</div>
+            <button type="button" class="guide-option w-full text-left px-3 py-2 text-xs font-medium flex items-center justify-between hover:bg-slate-50 text-slate-700 transition" data-guide-mode="none">
+              <span class="flex items-center gap-2">
+                <span class="w-4 h-4 rounded border border-slate-300 bg-white shrink-0"></span>
+                Desactivadas
+              </span>
+              <svg class="guide-check hidden w-3.5 h-3.5 text-[#0078d7] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+            </button>
+            <button type="button" class="guide-option w-full text-left px-3 py-2 text-xs font-medium flex items-center justify-between hover:bg-slate-50 text-slate-700 transition" data-guide-mode="left">
+              <span class="flex items-center gap-2">
+                <span class="w-4 h-4 rounded border border-slate-300 bg-white relative shrink-0"><span class="absolute left-1 top-0 bottom-0 w-px border-l border-dashed border-[#0078d7]"></span></span>
+                Solo izquierda
+              </span>
+              <svg class="guide-check hidden w-3.5 h-3.5 text-[#0078d7] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+            </button>
+            <button type="button" class="guide-option w-full text-left px-3 py-2 text-xs font-medium flex items-center justify-between hover:bg-slate-50 text-slate-700 transition" data-guide-mode="center">
+              <span class="flex items-center gap-2">
+                <span class="w-4 h-4 rounded border border-slate-300 bg-white relative shrink-0"><span class="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-px border-l border-dashed border-[#0078d7]"></span></span>
+                Solo central
+              </span>
+              <svg class="guide-check hidden w-3.5 h-3.5 text-[#0078d7] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+            </button>
+            <button type="button" class="guide-option w-full text-left px-3 py-2 text-xs font-medium flex items-center justify-between hover:bg-slate-50 text-slate-700 transition" data-guide-mode="both">
+              <span class="flex items-center gap-2">
+                <span class="w-4 h-4 rounded border border-slate-300 bg-white relative shrink-0"><span class="absolute left-1 top-0 bottom-0 w-px border-l border-dashed border-[#0078d7]"></span><span class="absolute left-1/2 top-0 bottom-0 w-px border-l border-dashed border-[#0078d7]"></span></span>
+                Izquierda y central
+              </span>
+              <svg class="guide-check hidden w-3.5 h-3.5 text-[#0078d7] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+            </button>
+
+            <div class="h-px bg-slate-200 my-1.5"></div>
+
+            <label class="flex items-center justify-between px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">
+              <span>Ajuste magnético (imán)</span>
+              <input id="guides-snap-toggle" type="checkbox" checked class="w-3.5 h-3.5 accent-[#0078d7] cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">
+              <span>Alinear con otros objetos</span>
+              <input id="guides-objects-toggle" type="checkbox" checked class="w-3.5 h-3.5 accent-[#0078d7] cursor-pointer" />
+            </label>
+
+            <div class="h-px bg-slate-200 my-1.5"></div>
+
+            <div class="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Alinear selección</div>
+            <button id="btn-align-guide-left" type="button" disabled class="w-full text-left px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-[#e6f2fb] hover:text-[#0078d7] disabled:opacity-40 disabled:pointer-events-none flex items-center gap-2 transition">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v16M8 8h10M8 16h6"></path></svg>
+              A la línea izquierda
+            </button>
+            <button id="btn-align-guide-center" type="button" disabled class="w-full text-left px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-[#e6f2fb] hover:text-[#0078d7] disabled:opacity-40 disabled:pointer-events-none flex items-center gap-2 transition">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16M6 8h12M8 16h8"></path></svg>
+              A la línea central
+            </button>
+          </div>
+        </div>
+
+        <!-- Limpiar -->
+        <button id="btn-clear" type="button" title="Limpiar toda la pizarra" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100 flex items-center gap-1.5 whitespace-nowrap transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+          <span class="hidden lg:inline">Limpiar</span>
+        </button>
+
+        <!-- Abrir JSON -->
+        <input type="file" id="load-json-input" accept=".json" class="hidden" />
+        <button id="btn-load-json" type="button" title="Abrir proyecto (.json) (Ctrl+O)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap transition">
+          <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+          <span class="hidden lg:inline">Abrir</span>
+        </button>
+
+        <!-- Menú Guardar -->
+        <div class="relative">
+          <button id="btn-save-menu" type="button" title="Guardar o exportar (Ctrl+S)" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#0078d7] hover:bg-[#0066b8] flex items-center gap-1.5 whitespace-nowrap shadow-sm transition">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            <span class="hidden sm:inline">Guardar</span>
+            <svg class="w-3.5 h-3.5 opacity-80 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+          </button>
+          <div id="save-menu" class="hidden absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50">
+            <button id="btn-export-pdf-area" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-[#e6f2fb] hover:text-[#0078d7] flex items-center justify-between gap-2 whitespace-nowrap transition">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-[#0078d7] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 2v4M18 22v-4M2 6h4M22 18h-4M6 6h12v12H6z"></path></svg>
+                Seleccionar área para PDF
+              </span>
+              <span class="text-[10px] text-slate-400 font-normal">Ctrl+Shift+P</span>
+            </button>
+            <button id="btn-export-pdf" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-[#e6f2fb] hover:text-[#0078d7] flex items-center justify-between gap-2 whitespace-nowrap transition">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-red-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                Exportar todo como PDF
+              </span>
+              <span class="text-[10px] text-slate-400 font-normal">Ctrl+P</span>
+            </button>
+            <div class="h-px bg-slate-100 my-1"></div>
+            <button id="btn-export-png" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-[#e6f2fb] hover:text-[#0078d7] flex items-center gap-2.5 whitespace-nowrap transition">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+              Descargar como PNG
+            </button>
+            <button id="btn-export-json" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-[#e6f2fb] hover:text-[#0078d7] flex items-center gap-2.5 whitespace-nowrap transition">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+              Guardar proyecto (.json)
+            </button>
+          </div>
+        </div>
+
+        <div class="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block shrink-0"></div>
+
+        <!-- Ocultar menú -->
+        <button id="btn-hide-menu" type="button" title="Ocultar menú superior (Tecla H)" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 border border-transparent hover:border-slate-200 whitespace-nowrap transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- BARRA CONTEXTUAL -->
+    <div id="context-bar" class="relative z-30 bg-slate-50/90 border-b border-slate-200 px-3 py-1.5 flex items-center gap-2.5 overflow-x-auto lg:overflow-x-visible min-h-[40px]">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mr-0.5">Color</span>
+        <div id="stroke-palette" class="flex items-center gap-1"></div>
+        <input id="stroke-custom-color" type="color" value="#1e293b" title="Color personalizado" class="w-5 h-5 rounded-full cursor-pointer border border-slate-300 bg-transparent p-0 shrink-0" />
+      </div>
+
+      <div class="h-5 w-px bg-slate-200 shrink-0"></div>
+
+      <!-- Propiedades generales (dibujo, figuras) -->
+      <div id="general-props-bar" class="flex items-center gap-2.5 shrink-0">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mr-0.5">Relleno</span>
+          <div id="fill-palette" class="flex items-center gap-1"></div>
+        </div>
+
+        <div class="h-5 w-px bg-slate-200 shrink-0"></div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Grosor</span>
+          <div class="flex items-center gap-0.5 bg-slate-200/70 p-0.5 rounded-md">
+            <button type="button" class="width-preset px-1.5 py-0.5 text-[11px] font-medium rounded hover:bg-white transition" data-width="1">1</button>
+            <button type="button" class="width-preset px-1.5 py-0.5 text-[11px] font-medium rounded bg-white shadow-xs text-[#0078d7] transition" data-width="3">3</button>
+            <button type="button" class="width-preset px-1.5 py-0.5 text-[11px] font-medium rounded hover:bg-white transition" data-width="5">5</button>
+            <button type="button" class="width-preset px-1.5 py-0.5 text-[11px] font-medium rounded hover:bg-white transition" data-width="8">8</button>
+            <button type="button" class="width-preset px-1.5 py-0.5 text-[11px] font-medium rounded hover:bg-white transition" data-width="12">12</button>
+          </div>
+          <input id="stroke-width-slider" type="range" min="1" max="24" value="3" class="w-16 cursor-pointer hidden sm:block" />
+        </div>
+
+        <div class="h-5 w-px bg-slate-200 shrink-0"></div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Opacidad</span>
+          <input id="opacity-slider" type="range" min="0.1" max="1" step="0.05" value="1" class="w-14 cursor-pointer" />
+          <span id="opacity-label" class="text-[11px] font-medium text-slate-600 w-8">100%</span>
+        </div>
+      </div>
+
+      <!-- Barra de herramientas matemáticas -->
+      <div id="math-toolbar" class="hidden flex items-center gap-1 shrink-0">
+        <span class="text-[11px] font-semibold text-[#0078d7] uppercase tracking-wider mr-0.5">Símbolos</span>
+        <button type="button" class="math-quick-btn" data-latex="\frac{#@}{#?}" title="Fracción">a/b</button>
+        <button type="button" class="math-quick-btn" data-latex="\sqrt{#0}" title="Raíz cuadrada">√x</button>
+        <button type="button" class="math-quick-btn" data-latex="\sqrt[#?]{#0}" title="Raíz n-ésima">ⁿ√x</button>
+        <button type="button" class="math-quick-btn" data-latex="^{#?}" title="Potencia">xⁿ</button>
+        <button type="button" class="math-quick-btn" data-latex="_{#?}" title="Subíndice">xₙ</button>
+        <button type="button" class="math-quick-btn" data-latex="\sum_{#?}^{#?}" title="Sumatoria">∑</button>
+        <button type="button" class="math-quick-btn" data-latex="\int_{#?}^{#?}" title="Integral">∫</button>
+        <button type="button" class="math-quick-btn" data-latex="\left(#0\right)" title="Paréntesis">( )</button>
+        <div class="h-4 w-px bg-slate-200 mx-0.5"></div>
+        <button type="button" class="math-quick-btn" data-latex="\pm" title="Más menos">±</button>
+        <button type="button" class="math-quick-btn" data-latex="\times" title="Multiplicación">×</button>
+        <button type="button" class="math-quick-btn" data-latex="\div" title="División">÷</button>
+        <button type="button" class="math-quick-btn" data-latex="\le" title="Menor o igual">≤</button>
+        <button type="button" class="math-quick-btn" data-latex="\ge" title="Mayor o igual">≥</button>
+        <button type="button" class="math-quick-btn" data-latex="\pi" title="Pi">π</button>
+        <button type="button" class="math-quick-btn" data-latex="\alpha" title="Alfa">α</button>
+        <button type="button" class="math-quick-btn" data-latex="\beta" title="Beta">β</button>
+        <button type="button" class="math-quick-btn" data-latex="\theta" title="Theta">θ</button>
+        <button type="button" class="math-quick-btn" data-latex="\infty" title="Infinito">∞</button>
+        <div class="h-4 w-px bg-slate-200 mx-0.5"></div>
+        <select id="calc-mode-select" title="Formato de resultado" class="text-[11px] font-semibold bg-white border border-slate-300 rounded-md px-1.5 py-0.5 text-slate-700 outline-none focus:border-[#0078d7]">
+          <option value="fraction" selected>Fracción</option>
+          <option value="decimal">Decimal</option>
+        </select>
+        <button type="button" class="math-calc-btn math-quick-btn !bg-[#e6f2fb] !text-[#0078d7] !border-[#93c5fd]" title="Calcular resultado (Alt + =)">= Calc</button>
+      </div>
+
+      <!-- Barra completa de texto enriquecido -->
+      <div id="text-toolbar" class="hidden flex items-center gap-1 shrink-0">
+        <select class="rt-select rt-font-family max-w-[122px]" title="Tipo de letra">
+          <option value="Inter, sans-serif">Inter</option>
+          <option value="Arial, sans-serif">Arial</option>
+          <option value="Verdana, sans-serif">Verdana</option>
+          <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+          <option value="Georgia, serif">Georgia</option>
+          <option value="'Times New Roman', serif">Times New Roman</option>
+          <option value="'Courier New', monospace">Courier New</option>
+        </select>
+
+        <select class="rt-select rt-font-size w-[62px]" title="Tamaño de fuente">
+          <option value="12">12 px</option>
+          <option value="14">14 px</option>
+          <option value="16">16 px</option>
+          <option value="18">18 px</option>
+          <option value="20">20 px</option>
+          <option value="24">24 px</option>
+          <option value="28">28 px</option>
+          <option value="32" selected>32 px</option>
+          <option value="42">42 px</option>
+          <option value="52">52 px</option>
+          <option value="64">64 px</option>
+          <option value="72">72 px</option>
+        </select>
+
+        <div class="rt-sep"></div>
+
+        <button type="button" class="rt-btn font-bold" data-rt-cmd="bold" title="Negrita (Ctrl+B)">B</button>
+        <button type="button" class="rt-btn italic font-serif" data-rt-cmd="italic" title="Cursiva (Ctrl+I)">I</button>
+        <button type="button" class="rt-btn underline" data-rt-cmd="underline" title="Subrayado (Ctrl+U)">U</button>
+        <button type="button" class="rt-btn line-through" data-rt-cmd="strikethrough" title="Tachado (Ctrl+Shift+X)">S</button>
+        <button type="button" class="rt-btn text-[11px]" data-rt-cmd="superscript" title="Superíndice">x²</button>
+        <button type="button" class="rt-btn text-[11px]" data-rt-cmd="subscript" title="Subíndice">x₂</button>
+
+        <div class="rt-sep"></div>
+
+        <button type="button" class="rt-btn rt-color-indicator" data-rt-cmd="fontColorMenu" title="Color de texto (selección o bloque)">
+          <span class="font-bold leading-none -mt-1">A</span>
+          <span class="rt-color-bar rt-fg-bar" style="background-color:#1e293b;"></span>
+        </button>
+        <button type="button" class="rt-btn rt-color-indicator" data-rt-cmd="highlightMenu" title="Resaltado de texto">
+          <svg class="w-3.5 h-3.5 -mt-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6-6 3 3-6 6H9v-3zM5 19h14"></path></svg>
+          <span class="rt-color-bar rt-hl-bar"></span>
+        </button>
+        <button type="button" class="rt-btn" data-rt-cmd="boxStyleMenu" title="Fondo y borde de la caja de texto">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M4 10h16"></path></svg>
+        </button>
+
+        <div class="rt-sep"></div>
+
+        <button type="button" class="rt-btn" data-rt-cmd="alignLeft" title="Alinear a la izquierda">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 10h10M4 14h16M4 18h10"></path></svg>
+        </button>
+        <button type="button" class="rt-btn" data-rt-cmd="alignCenter" title="Centrar texto">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M7 10h10M4 14h16M7 18h10"></path></svg>
+        </button>
+        <button type="button" class="rt-btn" data-rt-cmd="alignRight" title="Alinear a la derecha">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M10 10h10M4 14h16M10 18h10"></path></svg>
+        </button>
+        <button type="button" class="rt-btn" data-rt-cmd="alignJustify" title="Justificar párrafo">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+        </button>
+
+        <div class="rt-sep"></div>
+
+        <button type="button" class="rt-btn" data-rt-cmd="unorderedList" title="Lista con viñetas (Ctrl+Shift+L)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="5" cy="7" r="1.2" fill="currentColor"></circle><circle cx="5" cy="12" r="1.2" fill="currentColor"></circle><circle cx="5" cy="17" r="1.2" fill="currentColor"></circle><path stroke-linecap="round" d="M9 7h11M9 12h11M9 17h11"></path></svg>
+        </button>
+        <button type="button" class="rt-btn" data-rt-cmd="orderedList" title="Lista numerada (Ctrl+Shift+7)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M10 7h10M10 12h10M10 17h10"></path><text x="3" y="9" font-size="6.5" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="700">1</text><text x="3" y="14" font-size="6.5" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="700">2</text><text x="3" y="19" font-size="6.5" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="700">3</text></svg>
+        </button>
+        <button type="button" class="rt-btn" data-rt-cmd="outdent" title="Disminuir sangría (Shift+Tab)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M11 10h9M11 14h9M4 18h16M7 9l-3 3 3 3"></path></svg>
+        </button>
+        <button type="button" class="rt-btn" data-rt-cmd="indent" title="Aumentar sangría (Tab)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M11 10h9M11 14h9M4 18h16M4 9l3 3-3 3"></path></svg>
+        </button>
+        <button type="button" class="rt-btn font-serif text-sm" data-rt-cmd="quote" title="Bloque de cita">“”</button>
+
+        <div class="rt-sep"></div>
+
+        <select class="rt-select rt-line-height w-[56px]" title="Interlineado">
+          <option value="1">1.0</option>
+          <option value="1.15">1.15</option>
+          <option value="1.3" selected>1.3</option>
+          <option value="1.5">1.5</option>
+          <option value="1.8">1.8</option>
+          <option value="2">2.0</option>
+        </select>
+
+        <div class="rt-sep"></div>
+
+        <button type="button" class="rt-btn text-[10px]" data-rt-cmd="uppercase" title="Convertir selección a MAYÚSCULAS">AA</button>
+        <button type="button" class="rt-btn text-[10px]" data-rt-cmd="lowercase" title="Convertir selección a minúsculas">aa</button>
+        <button type="button" class="rt-btn text-[10px]" data-rt-cmd="capitalize" title="Tipo Título">Aa</button>
+        <button type="button" class="rt-btn text-[11px]" data-rt-cmd="clearFormat" title="Quitar formato">Tₓ</button>
+      </div>
+
+      <!-- Barra de herramientas de tabla autoajustable -->
+      <div id="table-toolbar" class="hidden flex items-center gap-1 shrink-0">
+        <select class="tb-select tb-scope-select" title="Alcance del formato">
+          <option value="cell">Celda</option>
+          <option value="row">Fila</option>
+          <option value="col">Columna</option>
+          <option value="table">Tabla</option>
+        </select>
+
+        <div class="tb-sep"></div>
+
+        <select class="tb-select tb-font-family max-w-[110px]" title="Tipografía de la tabla">
+          <option value="Inter, sans-serif">Inter</option>
+          <option value="Arial, sans-serif">Arial</option>
+          <option value="Verdana, sans-serif">Verdana</option>
+          <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+          <option value="Georgia, serif">Georgia</option>
+          <option value="'Times New Roman', serif">Times New Roman</option>
+          <option value="'Courier New', monospace">Courier New</option>
+        </select>
+
+        <select class="tb-select tb-font-size w-[58px]" title="Tamaño de texto de la tabla">
+          <option value="12">12 px</option>
+          <option value="13">13 px</option>
+          <option value="14">14 px</option>
+          <option value="15" selected>15 px</option>
+          <option value="16">16 px</option>
+          <option value="18">18 px</option>
+          <option value="20">20 px</option>
+          <option value="24">24 px</option>
+          <option value="28">28 px</option>
+          <option value="32">32 px</option>
+        </select>
+
+        <div class="tb-sep"></div>
+
+        <button type="button" class="tb-btn font-bold" data-tb-cmd="bold" title="Negrita (Ctrl+B)">B</button>
+        <button type="button" class="tb-btn italic font-serif" data-tb-cmd="italic" title="Cursiva (Ctrl+I)">I</button>
+
+        <button type="button" class="tb-btn tb-color-indicator" data-tb-cmd="fgColorMenu" title="Color de texto">
+          <span class="font-bold leading-none -mt-1">A</span>
+          <span class="tb-color-bar tb-fg-bar" style="background-color:#1e293b;"></span>
+        </button>
+        <button type="button" class="tb-btn tb-color-indicator" data-tb-cmd="bgColorMenu" title="Color de relleno">
+          <svg class="w-3.5 h-3.5 -mt-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M4 10h16"></path></svg>
+          <span class="tb-color-bar tb-bg-bar"></span>
+        </button>
+        <button type="button" class="tb-btn" data-tb-cmd="bordersMenu" title="Estilo, color y grosor de bordes">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"></rect><path d="M3 12h18M12 3v18"></path></svg>
+          <span>Bordes</span>
+        </button>
+
+        <div class="tb-sep"></div>
+
+        <button type="button" class="tb-btn" data-tb-cmd="alignLeft" title="Alinear texto a la izquierda">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h10M4 18h14"></path></svg>
+        </button>
+        <button type="button" class="tb-btn" data-tb-cmd="alignCenter" title="Centrar texto horizontalmente">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M7 12h10M5 18h14"></path></svg>
+        </button>
+        <button type="button" class="tb-btn" data-tb-cmd="alignRight" title="Alinear texto a la derecha">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M10 12h10M6 18h14"></path></svg>
+        </button>
+
+        <button type="button" class="tb-btn" data-tb-cmd="vAlignTop" title="Alinear arriba">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 4h16M12 8v12M8 12l4-4 4 4"></path></svg>
+        </button>
+        <button type="button" class="tb-btn" data-tb-cmd="vAlignMiddle" title="Centrar verticalmente">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 12h16M8 6h8M8 18h8"></path></svg>
+        </button>
+        <button type="button" class="tb-btn" data-tb-cmd="vAlignBottom" title="Alinear abajo">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 20h16M12 4v12M8 12l4 4 4-4"></path></svg>
+        </button>
+
+        <div class="tb-sep"></div>
+
+        <button type="button" class="tb-btn" data-tb-cmd="toggleHeader" title="Activar/desactivar fila de encabezado">Encab.</button>
+        <button type="button" class="tb-btn" data-tb-cmd="toggleStriped" title="Filas alternas (cebra)">Cebra</button>
+
+        <div class="tb-sep"></div>
+
+        <button type="button" class="tb-btn" data-tb-cmd="addRowAbove" title="Insertar fila arriba">+F↑</button>
+        <button type="button" class="tb-btn" data-tb-cmd="addRowBelow" title="Insertar fila abajo">+F↓</button>
+        <button type="button" class="tb-btn text-red-600 hover:!bg-red-50" data-tb-cmd="deleteRow" title="Eliminar fila actual">−F</button>
+        <button type="button" class="tb-btn" data-tb-cmd="addColLeft" title="Insertar columna izquierda">+C←</button>
+        <button type="button" class="tb-btn" data-tb-cmd="addColRight" title="Insertar columna derecha">+C→</button>
+        <button type="button" class="tb-btn text-red-600 hover:!bg-red-50" data-tb-cmd="deleteCol" title="Eliminar columna actual">−C</button>
+
+        <div class="tb-sep"></div>
+
+        <button type="button" class="tb-btn !bg-[#e6f2fb] !text-[#0078d7] !border-[#93c5fd]" data-tb-cmd="autoFit" title="Autoajustar columnas y filas al contenido">Autoajustar</button>
+      </div>
+
+      <div id="font-size-group" class="hidden flex items-center gap-1.5 shrink-0">
+        <div class="h-5 w-px bg-slate-200 mr-1"></div>
+        <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tamaño</span>
+        <select id="font-size-select" class="text-xs font-medium bg-white border border-slate-200 rounded-md px-2 py-0.5 text-slate-700 outline-none focus:border-[#0078d7]">
+          <option value="16">16 px</option>
+          <option value="20">20 px</option>
+          <option value="24">24 px</option>
+          <option value="32" selected>32 px</option>
+          <option value="42">42 px</option>
+          <option value="52">52 px</option>
+          <option value="64">64 px</option>
+        </select>
+      </div>
+
+      <!-- Acciones de portapapeles y selección (Windows) -->
+      <div id="clipboard-actions" class="ml-auto flex items-center gap-1 shrink-0">
+        <button id="btn-copy-selected" type="button" title="Copiar selección (Ctrl+C)" class="hidden p-1.5 rounded-md text-slate-600 hover:text-[#0078d7] hover:bg-[#e6f2fb] border border-transparent hover:border-[#93c5fd] shrink-0 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path></svg>
+        </button>
+        <button id="btn-cut-selected" type="button" title="Cortar selección (Ctrl+X)" class="hidden p-1.5 rounded-md text-slate-600 hover:text-[#0078d7] hover:bg-[#e6f2fb] border border-transparent hover:border-[#93c5fd] shrink-0 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88" stroke-linecap="round"></line><line x1="14.47" y1="14.48" x2="20" y2="20" stroke-linecap="round"></line><line x1="8.12" y1="8.12" x2="12" y2="12" stroke-linecap="round"></line></svg>
+        </button>
+        <button id="btn-duplicate-selected" type="button" title="Duplicar selección (Ctrl+D)" class="hidden p-1.5 rounded-md text-slate-600 hover:text-[#0078d7] hover:bg-[#e6f2fb] border border-transparent hover:border-[#93c5fd] shrink-0 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2M14 11v6M11 14h6"></path></svg>
+        </button>
+        <button id="btn-paste-clipboard" type="button" title="Pegar (Ctrl+V)" class="p-1.5 rounded-md text-slate-600 hover:text-[#0078d7] hover:bg-[#e6f2fb] border border-transparent hover:border-[#93c5fd] shrink-0 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+        </button>
+        <button id="btn-delete-selected" type="button" title="Eliminar selección (Supr)" class="hidden px-2.5 py-1 rounded-md text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 shrink-0 transition flex items-center gap-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTÓN RESTAURAR MENÚ -->
+  <button id="btn-show-menu" type="button" title="Mostrar menú superior (Tecla H)" class="hidden fixed top-3 right-3 z-40 px-2.5 py-1.5 rounded-lg bg-white/95 backdrop-blur border border-slate-200 shadow-md text-xs font-medium text-slate-700 hover:bg-[#e6f2fb] hover:text-[#0078d7] hover:border-[#0078d7]/30 flex items-center gap-1.5 transition">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+    <span>Menú</span>
+  </button>
+
+  <!-- BARRA FLOTANTE DE FÓRMULAS -->
+  <div id="floating-formula-bar" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-130px)] bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-lg px-2.5 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+    <span class="text-xs font-bold text-[#0078d7] shrink-0">∑</span>
+    <input id="floating-formula-color" type="color" value="#1e293b" title="Color de fórmula" class="w-5 h-5 rounded-full cursor-pointer border border-slate-300 bg-transparent p-0 shrink-0" />
+    <select id="floating-font-size" title="Tamaño de fórmula" class="text-xs font-medium bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5 text-slate-700 outline-none focus:border-[#0078d7] shrink-0">
+      <option value="16">16px</option>
+      <option value="20">20px</option>
+      <option value="24">24px</option>
+      <option value="32" selected>32px</option>
+      <option value="42">42px</option>
+      <option value="52">52px</option>
+      <option value="64">64px</option>
+    </select>
+    <div class="h-4 w-px bg-slate-200 mx-0.5 shrink-0"></div>
+    <button type="button" class="math-quick-btn" data-latex="\frac{#@}{#?}" title="Fracción">a/b</button>
+    <button type="button" class="math-quick-btn" data-latex="\sqrt{#0}" title="Raíz cuadrada">√x</button>
+    <button type="button" class="math-quick-btn" data-latex="\sqrt[#?]{#0}" title="Raíz n-ésima">ⁿ√x</button>
+    <button type="button" class="math-quick-btn" data-latex="^{#?}" title="Potencia">xⁿ</button>
+    <button type="button" class="math-quick-btn" data-latex="_{#?}" title="Subíndice">xₙ</button>
+    <button type="button" class="math-quick-btn" data-latex="\sum_{#?}^{#?}" title="Sumatoria">∑</button>
+    <button type="button" class="math-quick-btn" data-latex="\int_{#?}^{#?}" title="Integral">∫</button>
+    <button type="button" class="math-quick-btn" data-latex="\left(#0\right)" title="Paréntesis">( )</button>
+    <div class="h-4 w-px bg-slate-200 mx-0.5 shrink-0"></div>
+    <button type="button" class="math-quick-btn" data-latex="\pm" title="Más menos">±</button>
+    <button type="button" class="math-quick-btn" data-latex="\times" title="Multiplicación">×</button>
+    <button type="button" class="math-quick-btn" data-latex="\div" title="División">÷</button>
+    <button type="button" class="math-quick-btn" data-latex="\le" title="Menor o igual">≤</button>
+    <button type="button" class="math-quick-btn" data-latex="\ge" title="Mayor o igual">≥</button>
+    <button type="button" class="math-quick-btn" data-latex="\pi" title="Pi">π</button>
+    <button type="button" class="math-quick-btn" data-latex="\alpha" title="Alfa">α</button>
+    <button type="button" class="math-quick-btn" data-latex="\beta" title="Beta">β</button>
+    <button type="button" class="math-quick-btn" data-latex="\theta" title="Theta">θ</button>
+    <button type="button" class="math-quick-btn" data-latex="\infty" title="Infinito">∞</button>
+    <div class="h-4 w-px bg-slate-200 mx-0.5 shrink-0"></div>
+    <select id="floating-calc-mode" title="Formato de resultado" class="text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-md px-1.5 py-0.5 text-slate-700 outline-none focus:border-[#0078d7] shrink-0">
+      <option value="fraction" selected>Frac</option>
+      <option value="decimal">Dec</option>
+    </select>
+    <button type="button" class="math-calc-btn math-quick-btn !bg-[#e6f2fb] !text-[#0078d7] !border-[#93c5fd] shrink-0" title="Calcular resultado (Alt + =)">=</button>
+  </div>
+
+  <!-- BARRA FLOTANTE DE TEXTO (visible cuando se oculta el menú con tecla H) -->
+  <div id="floating-text-bar" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-130px)] bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-lg px-2.5 py-1.5 flex items-center gap-1 overflow-x-auto">
+    <select class="rt-select rt-font-family max-w-[112px]" title="Tipo de letra">
+      <option value="Inter, sans-serif">Inter</option>
+      <option value="Arial, sans-serif">Arial</option>
+      <option value="Verdana, sans-serif">Verdana</option>
+      <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+      <option value="Georgia, serif">Georgia</option>
+      <option value="'Times New Roman', serif">Times New Roman</option>
+      <option value="'Courier New', monospace">Courier New</option>
+    </select>
+
+    <select class="rt-select rt-font-size w-[58px]" title="Tamaño de fuente">
+      <option value="12">12px</option>
+      <option value="14">14px</option>
+      <option value="16">16px</option>
+      <option value="18">18px</option>
+      <option value="20">20px</option>
+      <option value="24">24px</option>
+      <option value="28">28px</option>
+      <option value="32" selected>32px</option>
+      <option value="42">42px</option>
+      <option value="52">52px</option>
+      <option value="64">64px</option>
+      <option value="72">72px</option>
+    </select>
+
+    <div class="rt-sep"></div>
+
+    <button type="button" class="rt-btn font-bold" data-rt-cmd="bold" title="Negrita (Ctrl+B)">B</button>
+    <button type="button" class="rt-btn italic font-serif" data-rt-cmd="italic" title="Cursiva (Ctrl+I)">I</button>
+    <button type="button" class="rt-btn underline" data-rt-cmd="underline" title="Subrayado (Ctrl+U)">U</button>
+    <button type="button" class="rt-btn line-through" data-rt-cmd="strikethrough" title="Tachado">S</button>
+    <button type="button" class="rt-btn text-[11px]" data-rt-cmd="superscript" title="Superíndice">x²</button>
+    <button type="button" class="rt-btn text-[11px]" data-rt-cmd="subscript" title="Subíndice">x₂</button>
+
+    <div class="rt-sep"></div>
+
+    <button type="button" class="rt-btn rt-color-indicator" data-rt-cmd="fontColorMenu" title="Color de texto">
+      <span class="font-bold leading-none -mt-1">A</span>
+      <span class="rt-color-bar rt-fg-bar" style="background-color:#1e293b;"></span>
+    </button>
+    <button type="button" class="rt-btn rt-color-indicator" data-rt-cmd="highlightMenu" title="Resaltado">
+      <svg class="w-3.5 h-3.5 -mt-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6-6 3 3-6 6H9v-3zM5 19h14"></path></svg>
+      <span class="rt-color-bar rt-hl-bar"></span>
+    </button>
+    <button type="button" class="rt-btn" data-rt-cmd="boxStyleMenu" title="Fondo y borde de caja">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M4 10h16"></path></svg>
+    </button>
+
+    <div class="rt-sep"></div>
+
+    <button type="button" class="rt-btn" data-rt-cmd="alignLeft" title="Alinear izquierda">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 10h10M4 14h16M4 18h10"></path></svg>
+    </button>
+    <button type="button" class="rt-btn" data-rt-cmd="alignCenter" title="Centrar">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M7 10h10M4 14h16M7 18h10"></path></svg>
+    </button>
+    <button type="button" class="rt-btn" data-rt-cmd="alignRight" title="Alinear derecha">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M10 10h10M4 14h16M10 18h10"></path></svg>
+    </button>
+    <button type="button" class="rt-btn" data-rt-cmd="alignJustify" title="Justificar">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+    </button>
+
+    <div class="rt-sep"></div>
+
+    <button type="button" class="rt-btn" data-rt-cmd="unorderedList" title="Viñetas">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="5" cy="7" r="1.2" fill="currentColor"></circle><circle cx="5" cy="12" r="1.2" fill="currentColor"></circle><circle cx="5" cy="17" r="1.2" fill="currentColor"></circle><path stroke-linecap="round" d="M9 7h11M9 12h11M9 17h11"></path></svg>
+    </button>
+    <button type="button" class="rt-btn" data-rt-cmd="orderedList" title="Numeración">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M10 7h10M10 12h10M10 17h10"></path><text x="3" y="9" font-size="6.5" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="700">1</text><text x="3" y="14" font-size="6.5" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="700">2</text><text x="3" y="19" font-size="6.5" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="700">3</text></svg>
+    </button>
+    <button type="button" class="rt-btn" data-rt-cmd="outdent" title="Disminuir sangría">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M11 10h9M11 14h9M4 18h16M7 9l-3 3 3 3"></path></svg>
+    </button>
+    <button type="button" class="rt-btn" data-rt-cmd="indent" title="Aumentar sangría">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M11 10h9M11 14h9M4 18h16M4 9l3 3-3 3"></path></svg>
+    </button>
+    <button type="button" class="rt-btn font-serif text-sm" data-rt-cmd="quote" title="Cita">“”</button>
+
+    <div class="rt-sep"></div>
+
+    <select class="rt-select rt-line-height w-[52px]" title="Interlineado">
+      <option value="1">1.0</option>
+      <option value="1.15">1.15</option>
+      <option value="1.3" selected>1.3</option>
+      <option value="1.5">1.5</option>
+      <option value="1.8">1.8</option>
+      <option value="2">2.0</option>
+    </select>
+
+    <div class="rt-sep"></div>
+
+    <button type="button" class="rt-btn text-[10px]" data-rt-cmd="uppercase" title="MAYÚSCULAS">AA</button>
+    <button type="button" class="rt-btn text-[10px]" data-rt-cmd="lowercase" title="minúsculas">aa</button>
+    <button type="button" class="rt-btn text-[10px]" data-rt-cmd="capitalize" title="Tipo Título">Aa</button>
+    <button type="button" class="rt-btn text-[11px]" data-rt-cmd="clearFormat" title="Quitar formato">Tₓ</button>
+  </div>
+
+  <!-- BARRA FLOTANTE DE TABLA (visible cuando se oculta el menú con tecla H) -->
+  <div id="floating-table-bar" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-130px)] bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-lg px-2.5 py-1.5 flex items-center gap-1 overflow-x-auto">
+    <select class="tb-select tb-scope-select" title="Alcance">
+      <option value="cell">Celda</option>
+      <option value="row">Fila</option>
+      <option value="col">Col</option>
+      <option value="table">Tabla</option>
+    </select>
+
+    <select class="tb-select tb-font-family max-w-[96px]" title="Fuente">
+      <option value="Inter, sans-serif">Inter</option>
+      <option value="Arial, sans-serif">Arial</option>
+      <option value="Verdana, sans-serif">Verdana</option>
+      <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+      <option value="Georgia, serif">Georgia</option>
+      <option value="'Times New Roman', serif">Times New Roman</option>
+      <option value="'Courier New', monospace">Courier New</option>
+    </select>
+
+    <select class="tb-select tb-font-size w-[54px]" title="Tamaño">
+      <option value="12">12px</option>
+      <option value="13">13px</option>
+      <option value="14">14px</option>
+      <option value="15" selected>15px</option>
+      <option value="16">16px</option>
+      <option value="18">18px</option>
+      <option value="20">20px</option>
+      <option value="24">24px</option>
+      <option value="28">28px</option>
+      <option value="32">32px</option>
+    </select>
+
+    <div class="tb-sep"></div>
+
+    <button type="button" class="tb-btn font-bold" data-tb-cmd="bold" title="Negrita">B</button>
+    <button type="button" class="tb-btn italic font-serif" data-tb-cmd="italic" title="Cursiva">I</button>
+    <button type="button" class="tb-btn tb-color-indicator" data-tb-cmd="fgColorMenu" title="Color texto">
+      <span class="font-bold leading-none -mt-1">A</span>
+      <span class="tb-color-bar tb-fg-bar" style="background-color:#1e293b;"></span>
+    </button>
+    <button type="button" class="tb-btn tb-color-indicator" data-tb-cmd="bgColorMenu" title="Relleno">
+      <svg class="w-3.5 h-3.5 -mt-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M4 10h16"></path></svg>
+      <span class="tb-color-bar tb-bg-bar"></span>
+    </button>
+    <button type="button" class="tb-btn" data-tb-cmd="bordersMenu" title="Bordes">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"></rect><path d="M3 12h18M12 3v18"></path></svg>
+    </button>
+
+    <div class="tb-sep"></div>
+
+    <button type="button" class="tb-btn" data-tb-cmd="alignLeft" title="Izquierda">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h10M4 18h14"></path></svg>
+    </button>
+    <button type="button" class="tb-btn" data-tb-cmd="alignCenter" title="Centro">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M7 12h10M5 18h14"></path></svg>
+    </button>
+    <button type="button" class="tb-btn" data-tb-cmd="alignRight" title="Derecha">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M10 12h10M6 18h14"></path></svg>
+    </button>
+
+    <div class="tb-sep"></div>
+
+    <button type="button" class="tb-btn" data-tb-cmd="addRowBelow" title="Agregar fila abajo">+F</button>
+    <button type="button" class="tb-btn text-red-600" data-tb-cmd="deleteRow" title="Eliminar fila">−F</button>
+    <button type="button" class="tb-btn" data-tb-cmd="addColRight" title="Agregar columna derecha">+C</button>
+    <button type="button" class="tb-btn text-red-600" data-tb-cmd="deleteCol" title="Eliminar columna">−C</button>
+    <button type="button" class="tb-btn" data-tb-cmd="toggleHeader" title="Encabezado">Enc.</button>
+    <button type="button" class="tb-btn" data-tb-cmd="toggleStriped" title="Cebra">Ceb.</button>
+    <button type="button" class="tb-btn !bg-[#e6f2fb] !text-[#0078d7] !border-[#93c5fd]" data-tb-cmd="autoFit" title="Autoajustar">Auto</button>
+  </div>
+
+  <!-- BARRA LATERAL IZQUIERDA -->
+  <aside class="fixed left-3 top-1/2 -translate-y-1/2 z-30 bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-lg p-1.5 flex flex-col gap-1">
+    <button type="button" class="tool-btn active" data-tool="select" data-tooltip="Seleccionar (V)">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"></path></svg>
+    </button>
+    <button type="button" class="tool-btn" data-tool="pen" data-tooltip="Lápiz (P)">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+    </button>
+    <button type="button" class="tool-btn" data-tool="eraser" data-tooltip="Borrador (E)">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 20H8.5l-4.293-4.293a2 2 0 010-2.828l9.172-9.172a2 2 0 012.828 0l4.293 4.293a2 2 0 010 2.828L12.5 20"></path></svg>
+    </button>
+
+    <div class="h-px bg-slate-200 my-0.5 mx-1"></div>
+
+    <button type="button" class="tool-btn" data-tool="line" data-tooltip="Línea (L)">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="5" y1="19" x2="19" y2="5" stroke-linecap="round"></line></svg>
+    </button>
+    <button type="button" class="tool-btn" data-tool="arrow" data-tooltip="Flecha (A)">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 19L19 5m0 0h-7m7 0v7"></path></svg>
+    </button>
+
+    <!-- Menú desplegable de Formas (Polígonos, 3D, Curvas) -->
+    <div class="relative">
+      <button id="btn-shapes-menu" type="button" class="tool-btn" data-tool="shape" data-tooltip="Formas geométricas y 3D (R)">
+        <span id="active-shape-icon" class="flex items-center justify-center">
+          <svg class="w-5 h-5" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        </span>
+        <span class="absolute bottom-0.5 right-0.5 w-0 h-0 border-l-[4px] border-l-transparent border-t-[4px] border-t-slate-400"></span>
+      </button>
+      <div id="shapes-popover" class="hidden fixed left-16 top-1/2 -translate-y-1/2 w-[212px] max-h-[82vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-2xl p-3 z-50"></div>
+    </div>
+
+    <div class="h-px bg-slate-200 my-0.5 mx-1"></div>
+
+    <button type="button" class="tool-btn" data-tool="text" data-tooltip="Texto (T)">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M12 6v14m-4 0h8"></path></svg>
+    </button>
+    <button type="button" class="tool-btn" data-tool="formula" data-tooltip="Fórmula matemática ∑ (F)">
+      <span class="font-serif font-bold text-lg leading-none">∑</span>
+    </button>
+    <button id="btn-table-menu" type="button" class="tool-btn" data-tool="table" data-tooltip="Insertar tabla">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+        <path d="M3 10h18M3 15h18M9 4v16M15 4v16"></path>
+      </svg>
+      <span class="absolute bottom-0.5 right-0.5 w-0 h-0 border-l-[4px] border-l-transparent border-t-[4px] border-t-slate-400"></span>
+    </button>
+    <input type="file" id="image-upload-input" accept="image/*" class="hidden" />
+    <button type="button" class="tool-btn" data-tool="image" data-tooltip="Imagen (I)">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+    </button>
+
+    <div class="h-px bg-slate-200 my-0.5 mx-1"></div>
+
+    <button type="button" class="tool-btn" data-tool="pan" data-tooltip="Mano / Mover lienzo (M)">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"></path></svg>
+    </button>
+  </aside>
+
+  <!-- LIENZO INFINITO -->
+  <main id="board-container" class="flex-1 relative overflow-hidden bg-white">
+    <canvas id="board-canvas"></canvas>
+    <div id="overlay-layer" class="absolute inset-0 pointer-events-none overflow-visible z-20"></div>
+
+    <!-- Editor de texto enriquecido directo en el lienzo -->
+    <div id="inline-text-box">
+      <div class="text-inner-border"></div>
+      <div class="text-drag-bar" title="Arrastra para mover la caja de texto">⋮⋮</div>
+      <button type="button" class="text-delete-btn" title="Eliminar texto">&times;</button>
+      <div class="formula-rotate-handle" title="Arrastra para rotar"></div>
+      <div class="formula-handle handle-nw"></div>
+      <div class="formula-handle handle-n"></div>
+      <div class="formula-handle handle-ne"></div>
+      <div class="formula-handle handle-e"></div>
+      <div class="formula-handle handle-se"></div>
+      <div class="formula-handle handle-s"></div>
+      <div class="formula-handle handle-sw"></div>
+      <div class="formula-handle handle-w"></div>
+      <div id="inline-text-editor" contenteditable="true" spellcheck="false" data-placeholder="Escribe aquí..."></div>
+    </div>
+
+    <!-- Editor de tabla autoajustable directo en el lienzo -->
+    <div id="inline-table-box">
+      <div class="table-inner-border"></div>
+      <div class="table-drag-bar" title="Arrastra para mover la tabla">⋮⋮</div>
+      <button type="button" class="table-delete-btn" title="Eliminar tabla">&times;</button>
+      <button type="button" class="table-add-row-btn" title="Agregar una fila al final">+ Fila</button>
+      <button type="button" class="table-add-col-btn" title="Agregar una columna a la derecha">+</button>
+      <div class="table-corner-handle" title="Arrastra para escalar el ancho de las columnas"></div>
+      <div id="inline-table-mount"></div>
+    </div>
+
+    <div id="text-measure-mirror" aria-hidden="true"></div>
+  </main>
+
+  <!-- PANEL INFERIOR DERECHO -->
+  <div class="fixed bottom-4 right-4 z-30 flex items-center gap-1 bg-white/95 backdrop-blur px-2 py-1.5 rounded-xl border border-slate-200 shadow-lg">
+    <button id="btn-undo" type="button" title="Deshacer (Ctrl+Z)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900 disabled:opacity-35 disabled:pointer-events-none transition" disabled>
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 010 10H9m-6-10l4-4m-4 4l4 4"></path></svg>
+    </button>
+    <button id="btn-redo" type="button" title="Rehacer (Ctrl+Y)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900 disabled:opacity-35 disabled:pointer-events-none transition" disabled>
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a5 5 0 000 10h4m6-10l-4-4m4 4l-4 4"></path></svg>
+    </button>
+
+    <div class="h-4 w-px bg-slate-200 mx-1"></div>
+
+    <button id="btn-zoom-out" type="button" title="Alejar (Ctrl+-)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"></path></svg>
+    </button>
+    <button id="btn-zoom-reset" type="button" title="Restablecer zoom al 100% (Ctrl+0)" class="px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg min-w-[48px] text-center transition">100%</button>
+    <button id="btn-zoom-in" type="button" title="Acercar (Ctrl++)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+    </button>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hide fixed bottom-5 left-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
+    <span id="toast-text">Listo</span>
+  </div>
+
+  <!-- Tus módulos JavaScript (en orden) -->
+  <script src="js/estado.js"></script>
+  <script src="js/guias.js"></script>
+  <script src="js/formas.js"></script>
+  <script src="js/lienzo.js"></script>
+  <script src="js/calculadora.js"></script>
+  <script src="js/formulas.js"></script>
+  <script src="js/texto.js"></script>
+  <script src="js/tablas.js"></script>
+  <script src="js/exportar.js"></script>
+  <script src="js/portapapeles.js"></script>
+  <script src="js/inicio.js"></script>
+  <script src="js/online.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
